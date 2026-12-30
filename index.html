@@ -1,0 +1,353 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PixelSlice AI</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #171411;
+  color: white;
+  font-family: Arial, sans-serif;
+  padding: 24px 16px;
+}
+
+.container {
+  max-width: 520px;
+  margin: auto;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.logo {
+  font-size: 34px;
+  margin-bottom: 8px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 29px;
+}
+
+header p {
+  color: #b9aaa0;
+  font-size: 14px;
+}
+
+.panel {
+  background: #28221d;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid #49392d;
+  margin-bottom: 18px;
+}
+
+.upload {
+  border: 2px dashed #a8794e;
+  border-radius: 14px;
+  padding: 25px 12px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.upload input {
+  display: none;
+}
+
+.upload strong {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.upload span {
+  color: #b9aaa0;
+  font-size: 13px;
+}
+
+.board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 12;
+  max-height: 570px;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    repeating-linear-gradient(
+      5deg,
+      transparent 0px,
+      transparent 18px,
+      rgba(255,255,255,.035) 19px,
+      transparent 22px
+    ),
+    linear-gradient(135deg, #79502f, #382318);
+  border: 9px solid #4b3020;
+  box-shadow: 0 12px 30px #0008;
+}
+
+#photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+}
+
+#tiles {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  grid-template-rows: repeat(16, 1fr);
+  overflow: hidden;
+}
+
+.tile {
+  background-image: var(--picture);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  border: 1px solid rgba(255,255,255,.13);
+  box-shadow: inset 0 0 5px #0007;
+  transition: transform .45s, opacity .45s;
+}
+
+#knife {
+  position: absolute;
+  z-index: 5;
+  top: 12%;
+  left: -25%;
+  font-size: 65px;
+  transform: rotate(-35deg);
+  filter: drop-shadow(4px 5px 4px #0009);
+  pointer-events: none;
+  display: none;
+}
+
+.controls {
+  display: grid;
+  gap: 14px;
+}
+
+label {
+  color: #d5c4b6;
+  font-size: 14px;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: #e08b45;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 11px;
+  background: #d87937;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #44352b;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.status {
+  color: #d9b18c;
+  text-align: center;
+  font-size: 13px;
+  min-height: 18px;
+}
+
+.note {
+  color: #a99b90;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.5;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+  <div class="logo">🔪</div>
+  <h1>PixelSlice AI</h1>
+  <p>Turn your pictures into satisfying cutting videos.</p>
+</header>
+
+<div class="panel">
+  <label class="upload">
+    <strong>📸 Upload your picture</strong>
+    <span>Choose an image from your device</span>
+    <input id="file" type="file" accept="image/*">
+  </label>
+</div>
+
+<div class="panel">
+  <div class="board" id="board">
+    <img id="photo">
+    <div id="tiles"></div>
+    <div id="knife">🔪</div>
+  </div>
+</div>
+
+<div class="panel controls">
+  <label>Cutting speed</label>
+  <input id="speed" type="range" min="1" max="5" value="3">
+
+  <button id="start" disabled>▶ Start cutting</button>
+  <button id="reset" class="secondary" disabled>↻ Reset preview</button>
+
+  <div class="status" id="status">Upload an image to begin.</div>
+
+  <p class="note">
+    Preview version: video export will be added in a later step.
+  </p>
+</div>
+
+</div>
+
+<script>
+const fileInput = document.getElementById("file");
+const photo = document.getElementById("photo");
+const tiles = document.getElementById("tiles");
+const knife = document.getElementById("knife");
+const start = document.getElementById("start");
+const reset = document.getElementById("reset");
+const status = document.getElementById("status");
+const speed = document.getElementById("speed");
+
+let imageURL = null;
+let animationTimer = null;
+let currentRun = 0;
+
+fileInput.addEventListener("change", event => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  if (imageURL) URL.revokeObjectURL(imageURL);
+
+  imageURL = URL.createObjectURL(file);
+  photo.onload = () => {
+    buildTiles();
+    start.disabled = false;
+    reset.disabled = false;
+    status.textContent = "Your picture is ready!";
+  };
+  photo.src = imageURL;
+});
+
+function buildTiles() {
+  clearTimeout(animationTimer);
+  currentRun++;
+
+  tiles.innerHTML = "";
+  tiles.style.display = "grid";
+  knife.style.display = "none";
+
+  const cols = 12;
+  const rows = 16;
+
+  tiles.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  tiles.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const tile = document.createElement("div");
+      tile.className = "tile";
+
+      tile.style.backgroundImage = `url("${imageURL}")`;
+      tile.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
+      tile.style.backgroundPosition =
+        `${x / (cols - 1) * 100}% ${y / (rows - 1) * 100}%`;
+
+      tiles.appendChild(tile);
+    }
+  }
+
+  photo.style.opacity = "0";
+}
+
+function runAnimation() {
+  if (!imageURL) return;
+
+  clearTimeout(animationTimer);
+  const run = ++currentRun;
+
+  buildTiles();
+
+  const allTiles = [...tiles.children];
+  const duration = 1800 / Number(speed.value);
+
+  knife.style.display = "block";
+  knife.style.left = "-25%";
+  knife.style.top = "15%";
+
+  status.textContent = "Cutting your picture...";
+
+  let index = 0;
+
+  function step() {
+    if (run !== currentRun) return;
+
+    const progress = index / allTiles.length;
+    const knifeX = -25 + progress * 150;
+    const knifeY = 15 + progress * 65;
+
+    knife.style.left = knifeX + "%";
+    knife.style.top = knifeY + "%";
+
+    const batch = 8;
+
+    for (let i = 0; i < batch && index < allTiles.length; i++) {
+      const tile = allTiles[index++];
+      tile.style.transform = "scale(0.05)";
+      tile.style.opacity = "0";
+    }
+
+    if (index < allTiles.length) {
+      animationTimer = setTimeout(step, duration);
+    } else {
+      animationTimer = setTimeout(() => {
+        if (run !== currentRun) return;
+        tiles.style.display = "none";
+        photo.style.opacity = "1";
+        knife.style.display = "none";
+        status.textContent = "✨ Picture revealed!";
+      }, 500);
+    }
+  }
+
+  step();
+}
+
+start.addEventListener("click", runAnimation);
+
+reset.addEventListener("click", () => {
+  if (!imageURL) return;
+  buildTiles();
+  status.textContent = "Preview reset. Ready to cut!";
+});
+</script>
+</body>
+</html>
