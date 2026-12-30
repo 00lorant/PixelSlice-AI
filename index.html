@@ -292,9 +292,8 @@ function runAnimation() {
   if (!imageURL) return;
 
   clearTimeout(animationTimer);
-  const run = ++currentRun;
-
-  buildTiles();
+buildTiles();
+const run = ++currentRun;
 
   const allTiles = [...tiles.children];
   const duration = 1800 / Number(speed.value);
